@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Trailz</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#0b1210;
+    --bg-1:#101c17;
+    --panel:#132019f2;
+    --panel-solid:#152420;
+    --line:#24382f;
+    --lime:#c8f04f;
+    --lime-dim:#9fc93c;
+    --ember:#ff7a3d;
+    --text-0:#f3f7f2;
+    --text-1:#aebcb3;
+    --text-2:#71857a;
+    --green-badge:#3a7d5c;
+    --amber-badge:#c98a2c;
+    --red-badge:#c9503a;
+    --radius-l:22px;
+    --radius-m:14px;
+    --radius-s:9px;
+    --shadow:0 10px 40px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; font-family:'Inter',sans-serif; background:var(--bg-0); color:var(--text-0);
+    overflow:hidden; position:relative;
+  }
+  h1,h2,h3,.display{
+    font-family:'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.02em;
+    font-weight:800; margin:0;
+  }
+  #map{position:absolute; inset:0; z-index:0; background:var(--bg-0);}
+  .leaflet-container{background:var(--bg-0);}
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    position:absolute; top:0; left:0; right:0; z-index:500;
+    padding:18px 16px 0; display:flex; flex-direction:column; gap:10px;
+    pointer-events:none;
+  }
+  .topbar-row{display:flex; align-items:center; gap:10px; pointer-events:auto;}
+  .brand{
+    display:flex; align-items:center; gap:8px; padding:10px 14px 10px 10px;
+    background:var(--panel); backdrop-filter:blur(14px); border:1px solid var(--line);
+    border-radius:999px; box-shadow:var(--shadow);
+  }
+  .brand-mark{width:30px; height:30px; flex:none;}
+  .brand-name{font-size:22px; line-height:1; color:var(--text-0); letter-spacing:.03em;}
+  .brand-name b{color:var(--lime);}
+  .searchbar{
+    flex:1; display:flex; align-items:center; gap:10px; padding:12px 16px;
+    background:var(--panel); backdrop-filter:blur(14px); border:1px solid var(--line);
+    border-radius:999px; box-shadow:var(--shadow); color:var(--text-1); font-size:15px;
+  }
+  .searchbar input{
+    flex:1; background:none; border:none; outline:none; color:var(--text-0); font-size:15px; font-family:inherit;
+  }
+  .searchbar input::placeholder{color:var(--text-2);}
+  .iconbtn{
+    width:46px; height:46px; flex:none; display:flex; align-items:center; justify-content:center;
+    background:var(--panel); backdrop-filter:blur(14px); border:1px solid var(--line);
+    border-radius:50%; box-shadow:var(--shadow); color:var(--text-0); cursor:pointer;
+  }
+  .iconbtn:active{transform:scale(.94);}
+
+  .chiprow{display:flex; gap:8px; overflow-x:auto; pointer-events:auto; padding-bottom:2px; scrollbar-width:none;}
+  .chiprow::-webkit-scrollbar{display:none;}
+  .chip{
+    flex:none; padding:9px 15px; border-radius:999px; font-size:13px; font-weight:600;
+    background:var(--panel); border:1px solid var(--line); color:var(--text-1); cursor:pointer;
+    backdrop-filter:blur(14px); white-space:nowrap; transition:.15s;
+  }
+  .chip.active{background:var(--lime); color:#0e1a13; border-color:var(--lime);}
+
+  /* ---------- Floating action buttons ---------- */
+  .fab-col{
+    position:absolute; right:16px; bottom:150px; z-index:500; display:flex; flex-direction:column; gap:10px;
+  }
+  .fab{
+    width:50px; height:50px; border-radius:50%; background:var(--panel-solid); border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center; color:var(--text-0); box-shadow:var(--shadow); cursor:pointer;
+  }
+  .fab.primary{background:var(--lime); color:#0e1a13; border-color:var(--lime);}
+  .fab:active{transform:scale(.93);}
+
+  /* ---------- Bottom nav ---------- */
+  .bottomnav{
+    position:absolute; left:16px; right:16px; bottom:16px; z-index:600;
+    background:var(--panel-solid); border:1px solid var(--line); border-radius:var(--radius-l);
+    box-shadow:var(--shadow); display:flex; justify-content:space-around; padding:9px 6px;
+  }
+  .navitem{
+    display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--text-2);
+    font-size:11px; font-weight:600; cursor:pointer; padding:6px 10px; border-radius:12px; transition:.15s;
+  }
+  .navitem.active{color:var(--lime);}
+  .navitem svg{width:22px; height:22px;}
+
+  /* ---------- Sheets ---------- */
+  .sheet-backdrop{
+    position:absolute; inset:0; z-index:700; background:rgba(4,9,7,.55); backdrop-filter:blur(2px);
+    opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  .sheet-backdrop.show{opacity:1; pointer-events:auto;}
+
+  .sheet{
+    position:absolute; left:0; right:0; bottom:0; z-index:800;
+    background:var(--panel-solid); border-top:1px solid var(--line);
+    border-radius:26px 26px 0 0; box-shadow:0 -20px 50px rgba(0,0,0,.5);
+    transform:translateY(105%); transition:transform .32s cubic-bezier(.2,.8,.2,1);
+    max-height:78vh; display:flex; flex-direction:column;
+  }
+  .sheet.show{transform:translateY(0);}
+  .sheet-handle{width:40px; height:4px; background:var(--line); border-radius:99px; margin:12px auto 4px;}
+  .sheet-body{overflow-y:auto; padding:8px 20px 26px;}
+
+  /* park detail sheet */
+  .park-hero{
+    height:110px; border-radius:var(--radius-m); margin:10px 0 14px; position:relative; overflow:hidden;
+    display:flex; align-items:flex-end; padding:12px;
+  }
+  .badge{
+    display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:999px;
+    font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#0e1a13;
+  }
+  .park-title{font-size:26px; margin:2px 0 2px;}
+  .meta-row{display:flex; gap:14px; color:var(--text-1); font-size:13px; margin-bottom:14px; flex-wrap:wrap;}
+  .meta-row span{display:flex; align-items:center; gap:5px;}
+  .desc{color:var(--text-1); font-size:14.5px; line-height:1.55; margin-bottom:18px;}
+  .btn-row{display:flex; gap:10px;}
+  .btn{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:8px;
+    padding:14px; border-radius:var(--radius-m); font-weight:700; font-size:14.5px; cursor:pointer; border:none;
+    text-decoration:none;
+  }
+  .btn-primary{background:var(--lime); color:#0e1a13;}
+  .btn-ghost{background:transparent; border:1px solid var(--line); color:var(--text-0);}
+  .btn:active{transform:scale(.97);}
+
+  /* trails list sheet */
+  .sheet-title-row{display:flex; align-items:center; justify-content:between; padding:2px 2px 12px;}
+  .sheet-title-row h2{font-size:24px; flex:1;}
+  .trail-card{
+    display:flex; gap:12px; align-items:center; padding:12px; border:1px solid var(--line);
+    border-radius:var(--radius-m); margin-bottom:10px; cursor:pointer; background:#0f1c16;
+  }
+  .trail-card:active{background:#16261e;}
+  .trail-thumb{
+    width:58px; height:58px; border-radius:12px; flex:none; display:flex; align-items:center; justify-content:center;
+  }
+  .trail-info{flex:1; min-width:0;}
+  .trail-info .name{font-size:16.5px; font-weight:700; margin-bottom:3px;}
+  .trail-info .sub{font-size:12.5px; color:var(--text-2); display:flex; gap:8px; flex-wrap:wrap;}
+  .chevron{color:var(--text-2); flex:none;}
+
+  /* trail detail sheet */
+  .elev-wrap{
+    background:#0f1c16; border:1px solid var(--line); border-radius:var(--radius-m); padding:12px 14px 6px; margin:12px 0 16px;
+  }
+  .elev-label{font-size:11px; color:var(--text-2); text-transform:uppercase; letter-spacing:.06em; font-weight:700; margin-bottom:6px;}
+  .stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:16px;}
+  .stat{background:#0f1c16; border:1px solid var(--line); border-radius:12px; padding:10px 6px; text-align:center;}
+  .stat .v{font-family:'Barlow Condensed'; font-size:20px; font-weight:800; color:var(--lime);}
+  .stat .l{font-size:10px; color:var(--text-2); text-transform:uppercase; letter-spacing:.04em; margin-top:2px;}
+
+  .fieldnote{
+    background:#0f1c16; border:1px dashed var(--line); border-radius:var(--radius-m); padding:12px 14px;
+    color:var(--text-2); font-size:12.5px; line-height:1.5; margin-top:16px;
+  }
+
+  /* close button */
+  .sheet-close{
+    position:absolute; top:14px; right:16px; width:34px; height:34px; border-radius:50%;
+    background:#0f1c16; border:1px solid var(--line); display:flex; align-items:center; justify-content:center;
+    color:var(--text-1); cursor:pointer;
+  }
+
+  /* custom leaflet marker */
+  .tz-pin{display:flex; align-items:center; justify-content:center; filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));}
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip{display:none;}
+
+  /* locate pulse */
+  .me-dot{width:16px; height:16px; border-radius:50%; background:#3fa9f5; border:3px solid #fff; box-shadow:0 0 0 6px rgba(63,169,245,.28);}
+
+  ::-webkit-scrollbar{width:6px;}
+  ::-webkit-scrollbar-thumb{background:var(--line); border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none">
+        <circle cx="8" cy="24" r="5" stroke="#c8f04f" stroke-width="2.4"/>
+        <circle cx="24" cy="24" r="5" stroke="#c8f04f" stroke-width="2.4"/>
+        <path d="M8 24 L14 11 H19 M14 11 L24 24 M14 11 L11 6" stroke="#f3f7f2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="19" cy="11" r="1.8" fill="#ff7a3d"/>
+      </svg>
+      <span class="brand-name">Trail<b>z</b></span>
+    </div>
+    <div class="searchbar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="searchInput" placeholder="Hledat trail nebo bikepark…">
+    </div>
+    <div class="iconbtn" id="profileBtn">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+    </div>
+  </div>
+  <div class="chiprow" id="chipRow">
+    <div class="chip active" data-filter="all">Vše</div>
+    <div class="chip" data-filter="bikepark">Bikeparky</div>
+    <div class="chip" data-filter="enduro">Enduro</div>
+    <div class="chip" data-filter="xc">XC / Lesní</div>
+    <div class="chip" data-filter="flow">Flow trail</div>
+  </div>
+</div>
+
+<!-- FLOATING ACTIONS -->
+<div class="fab-col">
+  <div class="fab" id="layerBtn" title="Vrstva mapy">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5-9 5-9-5 9-5z"/><path d="M3 12l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg>
+  </div>
+  <div class="fab primary" id="locateBtn" title="Moje poloha">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottomnav">
+  <div class="navitem active" data-view="map">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 20l-6-2V4l6 2 6-2 6 2v14l-6-2-6 2z"/><path d="M9 6v14M15 4v14"/></svg>
+    Mapa
+  </div>
+  <div class="navitem" data-view="parks">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="17" r="3.2"/><circle cx="17" cy="17" r="3.2"/><path d="M7 17l4-9h4M11 8l6 9M11 8L9 4"/></svg>
+    Bikeparky
+  </div>
+  <div class="navitem" data-view="trails">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20c3-8 4-14 8-14 3 0 1 6 4 6s3-8 6-8"/></svg>
+    Traily
+  </div>
+  <div class="navitem" data-view="profile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+    Profil
+  </div>
+</div>
+
+<!-- BACKDROP -->
+<div class="sheet-backdrop" id="backdrop"></div>
+
+<!-- SHEET: park detail -->
+<div class="sheet" id="parkSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-close" id="parkClose">✕</div>
+  <div class="sheet-body" id="parkBody"></div>
+</div>
+
+<!-- SHEET: trails list -->
+<div class="sheet" id="trailsSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-close" id="trailsClose">✕</div>
+  <div class="sheet-body">
+    <div class="sheet-title-row"><h2>Moje traily</h2></div>
+    <div id="trailsList"></div>
+  </div>
+</div>
+
+<!-- SHEET: trail detail -->
+<div class="sheet" id="trailDetailSheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-close" id="trailDetailClose">✕</div>
+  <div class="sheet-body" id="trailDetailBody"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* =========================================================
+   TRAILZ — ukázková data
+   Bikeparky mají reálné přibližné lokace v ČR (uprav si GPS
+   na přesné souřadnice). Traily jsou UKÁZKOVÉ — nahraď svými
+   20 trasami (název, GPS, obtížnost, popis, YouTube odkaz).
+   ========================================================= */
+
+const DIFF = {
+  lehka:  {label:'Lehká',  color:'var(--green-badge)'},
+  stredni:{label:'Střední',color:'var(--amber-badge)'},
+  tezka:  {label:'Těžká',  color:'var(--red-badge)'}
+};
+
+const bikeParks = [
+  {id:'p1', name:'Bikepark Herlíkovice', type:'bikepark', lat:50.6206, lng:15.6206, diff:'stredni',
+   desc:'Sedačková lanovka vyveze kola nahoru, dolů čekají flow trať, DH trať i pumptrack. Oblíbený cíl pro rodiny i závodníky z celé republiky.'},
+  {id:'p2', name:'Bikepark Kašperské Hory', type:'bikepark', lat:49.1444, lng:13.5533, diff:'tezka',
+   desc:'Přírodní enduro a DH tratě v šumavských lesích, technické kořeny a kamenné pasáže pro zkušenější jezdce.'},
+  {id:'p3', name:'Trilobit Bikepark Hlinsko', type:'bikepark', lat:49.7614, lng:15.9042, diff:'lehka',
+   desc:'Skvělé zázemí pro začátečníky i pokročilé, pumptrack, dětské tratě a přehledné flow linie.'},
+  {id:'p4', name:'Bikepark Ještěd', type:'bikepark', lat:50.7311, lng:14.9803, diff:'tezka',
+   desc:'Jedna z nejstarších DH tratí v ČR, prudké klesání a technické sekce s výhledem na Liberec.'},
+  {id:'p5', name:'Singltrek pod Smrkem', type:'xc', lat:50.8850, lng:15.2350, diff:'stredni',
+   desc:'Síť lesních singltreků v Jizerských horách, plynulé zatáčky a příjemný flow bez velkých skoků.'},
+];
+
+const trails = [
+  {id:'t1', name:'Lesní okruh Vysočina', diff:'lehka', length:12.4, duration:55, elev:[0,10,25,18,32,20,8],
+   desc:'Ukázkový popis: nenáročný lesní okruh vhodný pro rodinnou jízdu, zpevněné cesty a mírné stoupání.',
+   yt:'Trailz - Lesní okruh Vysočina návod'},
+  {id:'t2', name:'Skalní hřeben', diff:'tezka', length:6.8, duration:40, elev:[0,20,45,60,50,70,55],
+   desc:'Ukázkový popis: technická trasa po skalním hřebeni s exponovanými úseky, doporučeno pro zkušené jezdce.',
+   yt:'Trailz - Skalní hřeben návod'},
+  {id:'t3', name:'Flow linka Údolí', diff:'stredni', length:4.2, duration:18, elev:[0,15,10,30,15,25,5],
+   desc:'Ukázkový popis: plynulá flow trať s vlnami a mírnými skoky, ideální pro zdokonalení techniky.',
+   yt:'Trailz - Flow linka Údolí návod'},
+];
+
+/* -------------------- Map init -------------------- */
+const map = L.map('map', {zoomControl:false, attributionControl:false}).setView([49.6, 15.5], 8);
+
+const darkTiles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  maxZoom:19, subdomains:'abcd'
+}).addTo(map);
+const satTiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19});
+let usingDark = true;
+
+function pinIcon(color, glyph){
+  return L.divIcon({
+    className:'', html:`
+    <div class="tz-pin">
+      <svg width="38" height="46" viewBox="0 0 38 46">
+        <path d="M19 0C8.5 0 0 8.5 0 19c0 13 19 27 19 27s19-14 19-27C38 8.5 29.5 0 19 0z" fill="${color}"/>
+        <circle cx="19" cy="19" r="10" fill="#0e1a13"/>
+        ${glyph}
+      </svg>
+    </div>`,
+    iconSize:[38,46], iconAnchor:[19,46], popupAnchor:[0,-40]
+  });
+}
+const bikeGlyph = `<path d="M12 24 L17 15 H21 M17 15 L24 24 M17 15 L15 11" stroke="#c8f04f" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-2)"/><circle cx="12" cy="24" r="3.2" stroke="#c8f04f" stroke-width="2" fill="none"/><circle cx="24" cy="24" r="3.2" stroke="#c8f04f" stroke-width="2" fill="none"/>`;
+
+const markers = {};
+bikeParks.forEach(p=>{
+  const m = L.marker([p.lat,p.lng], {icon:pinIcon('#c8f04f', bikeGlyph)}).addTo(map);
+  m.on('click', ()=>openPark(p.id));
+  markers[p.id] = m;
+});
+
+/* -------------------- Sheets logic -------------------- */
+const backdrop = document.getElementById('backdrop');
+const sheets = {
+  park: document.getElementById('parkSheet'),
+  trails: document.getElementById('trailsSheet'),
+  trailDetail: document.getElementById('trailDetailSheet'),
+};
+function openSheet(key){
+  Object.values(sheets).forEach(s=>s.classList.remove('show'));
+  sheets[key].classList.add('show');
+  backdrop.classList.add('show');
+}
+function closeSheets(){
+  Object.values(sheets).forEach(s=>s.classList.remove('show'));
+  backdrop.classList.remove('show');
+}
+backdrop.addEventListener('click', closeSheets);
+document.getElementById('parkClose').addEventListener('click', closeSheets);
+document.getElementById('trailsClose').addEventListener('click', closeSheets);
+document.getElementById('trailDetailClose').addEventListener('click', closeSheets);
+
+function navUrl(lat,lng,mode){
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=${mode}`;
+}
+
+function openPark(id){
+  const p = bikeParks.find(x=>x.id===id);
+  const d = DIFF[p.diff];
+  document.getElementById('parkBody').innerHTML = `
+    <div class="park-hero" style="background:linear-gradient(135deg,#1b3327,#0e1a13);">
+      <span class="badge" style="background:${d.color}">${d.label}</span>
+    </div>
+    <h3 class="park-title">${p.name}</h3>
+    <div class="meta-row">
+      <span>📍 ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</span>
+      <span>🚵 ${p.type === 'bikepark' ? 'Bikepark' : p.type === 'xc' ? 'XC trasa' : p.type}</span>
+    </div>
+    <p class="desc">${p.desc}</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="${navUrl(p.lat,p.lng,'bicycling')}" target="_blank">🚴 Na kole</a>
+      <a class="btn btn-ghost" href="${navUrl(p.lat,p.lng,'driving')}" target="_blank">🚗 Autem</a>
+    </div>
+  `;
+  openSheet('park');
+}
+
+/* -------------------- Trails list -------------------- */
+function elevSpark(points, w=260, h=44){
+  const max = Math.max(...points), min = Math.min(...points);
+  const norm = points.map((v,i)=>{
+    const x = (i/(points.length-1))*w;
+    const y = h - ((v-min)/((max-min)||1))*h;
+    return `${x},${y}`;
+  });
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <polyline points="${norm.join(' ')}" fill="none" stroke="#c8f04f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function renderTrailsList(){
+  const list = document.getElementById('trailsList');
+  list.innerHTML = trails.map(t=>{
+    const d = DIFF[t.diff];
+    return `<div class="trail-card" onclick="openTrail('${t.id}')">
+      <div class="trail-thumb" style="background:#0e1a13; border:1px solid var(--line);">${elevSpark(t.elev,52,40)}</div>
+      <div class="trail-info">
+        <div class="name">${t.name}</div>
+        <div class="sub">
+          <span class="badge" style="background:${d.color}">${d.label}</span>
+          <span>${t.length} km</span><span>${t.duration} min</span>
+        </div>
+      </div>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+    </div>`;
+  }).join('');
+}
+renderTrailsList();
+
+function openTrail(id){
+  const t = trails.find(x=>x.id===id);
+  const d = DIFF[t.diff];
+  const ytUrl = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(t.yt);
+  document.getElementById('trailDetailBody').innerHTML = `
+    <span class="badge" style="background:${d.color}">${d.label}</span>
+    <h3 class="park-title" style="margin-top:8px;">${t.name}</h3>
+    <div class="elev-wrap">
+      <div class="elev-label">Profil trasy</div>
+      ${elevSpark(t.elev, 300, 60)}
+    </div>
+    <div class="stat-grid">
+      <div class="stat"><div class="v">${t.length}</div><div class="l">km</div></div>
+      <div class="stat"><div class="v">${t.duration}</div><div class="l">min</div></div>
+      <div class="stat"><div class="v">${Math.max(...t.elev)}</div><div class="l">m stoupání</div></div>
+      <div class="stat"><div class="v">${d.label[0]}</div><div class="l">obtížnost</div></div>
+    </div>
+    <p class="desc">${t.desc}</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="${ytUrl}" target="_blank">▶ Návod na YouTube</a>
+    </div>
+    <div class="fieldnote">Toto je ukázková trasa. Pošli mi svůj seznam ~20 traily (název, GPS, obtížnost, popis) a doplním přesný odkaz na nejlepší YouTube video ke každé z nich.</div>
+  `;
+  openSheet('trailDetail');
+}
+
+/* -------------------- Bottom nav / filters -------------------- */
+document.querySelectorAll('.navitem').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    document.querySelectorAll('.navitem').forEach(i=>i.classList.remove('active'));
+    item.classList.add('active');
+    const view = item.dataset.view;
+    if(view==='trails'){ openSheet('trails'); }
+    else if(view==='parks'){ openSheet('trails'); document.querySelector('#trailsSheet h2').textContent='Bikeparky'; renderParksAsList(); }
+    else { closeSheets(); }
+  });
+});
+
+function renderParksAsList(){
+  const list = document.getElementById('trailsList');
+  list.innerHTML = bikeParks.map(p=>{
+    const d = DIFF[p.diff];
+    return `<div class="trail-card" onclick="closeSheets(); openPark('${p.id}')">
+      <div class="trail-thumb" style="background:linear-gradient(135deg,#1b3327,#0e1a13);">🚵</div>
+      <div class="trail-info">
+        <div class="name">${p.name}</div>
+        <div class="sub"><span class="badge" style="background:${d.color}">${d.label}</span></div>
+      </div>
+      <svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+    </div>`;
+  }).join('');
+}
+
+/* -------------------- Filter chips -------------------- */
+document.querySelectorAll('.chip').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    const f = chip.dataset.filter;
+    bikeParks.forEach(p=>{
+      const show = f==='all' || p.type===f;
+      const el = markers[p.id]._icon;
+      if(el) el.style.display = show ? '' : 'none';
+    });
+  });
+});
+
+/* -------------------- Layer toggle -------------------- */
+document.getElementById('layerBtn').addEventListener('click', ()=>{
+  if(usingDark){ map.removeLayer(darkTiles); satTiles.addTo(map); }
+  else { map.removeLayer(satTiles); darkTiles.addTo(map); }
+  usingDark = !usingDark;
+});
+
+/* -------------------- Locate me -------------------- */
+let meMarker = null;
+document.getElementById('locateBtn').addEventListener('click', ()=>{
+  if(!navigator.geolocation){ alert('Geolokace není v tomto prohlížeči dostupná.'); return; }
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const {latitude, longitude} = pos.coords;
+    if(meMarker) map.removeLayer(meMarker);
+    meMarker = L.marker([latitude, longitude], {icon:L.divIcon({className:'', html:'<div class="me-dot"></div>', iconSize:[16,16]})}).addTo(map);
+    map.flyTo([latitude, longitude], 13);
+  }, ()=>alert('Nepodařilo se zjistit polohu. Zkontroluj oprávnění v prohlížeči.'));
+});
+
+/* -------------------- Search -------------------- */
+document.getElementById('searchInput').addEventListener('input', e=>{
+  const q = e.target.value.toLowerCase();
+  bikeParks.forEach(p=>{
+    const show = p.name.toLowerCase().includes(q);
+    const el = markers[p.id]._icon;
+    if(el) el.style.display = show ? '' : 'none';
+  });
+});
+
+document.getElementById('profileBtn').addEventListener('click', ()=>{
+  document.querySelectorAll('.navitem').forEach(i=>i.classList.remove('active'));
+  document.querySelector('[data-view="profile"]').classList.add('active');
+});
+</script>
+</body>
+</html>
